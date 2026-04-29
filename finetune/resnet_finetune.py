@@ -66,6 +66,15 @@ def finetune(
     train_rows = [r for r in train_rows if r.get("damage_level") in DAMAGE_LABEL_TO_IDX]
     val_rows = [r for r in val_rows if r.get("damage_level") in DAMAGE_LABEL_TO_IDX]
 
+    # Fallback: if no tier3/test split exists, carve 20% from train data
+    if not val_rows:
+        from sklearn.model_selection import train_test_split
+        train_rows, val_rows = train_test_split(
+            train_rows, test_size=0.2, random_state=SEED,
+            stratify=[r["damage_level"] for r in train_rows],
+        )
+        print("No val split found — using 80/20 random split of train data.")
+
     model = ResNet18Encoder(num_classes=RESNET_NUM_CLASSES, unfreeze_layers=unfreeze_layers).to(device)
     train_loader = DataLoader(
         XBDImageDataset(train_rows, ResNet18Encoder.get_transforms(train=True)),

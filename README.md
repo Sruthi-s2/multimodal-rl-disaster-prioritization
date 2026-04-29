@@ -4,6 +4,35 @@ A reinforcement learning system that classifies and prioritizes disaster-affecte
 
 ---
 
+## Quickstart
+
+### 1. Clone and Prepare Environment
+
+```bash
+git clone https://github.com/YOUR_USERNAME/multimodal-rl-disaster-prioritization.git
+cd multimodal-rl-disaster-prioritization
+conda create -n disaster-rl python=3.10 -y
+conda activate disaster-rl
+pip install -r requirements.txt
+pip install jupyter ipykernel
+python -m ipykernel install --user --name=disaster-rl --display-name="Disaster RL"
+```
+
+### 2. Download Data
+
+- Download the xBD dataset and extract to `data/raw/train/` so you have:
+    - `data/raw/train/images/`
+    - `data/raw/train/labels/`
+    - `data/raw/train/targets/`
+
+### 3. Set Up Ollama LLM (for explanations)
+
+- [Install Ollama](https://ollama.com/) (macOS/Windows/Linux)
+- Pull the model: `ollama pull qwen2.5:7b` (or use `llama3.2:latest` as fallback)
+- Make sure Ollama is running: `ollama serve`
+
+---
+
 ## Architecture
 
 ```
@@ -90,25 +119,29 @@ data/raw/train/
 
 ## Usage
 
-### 1. Fine-tune ResNet18 + Cache Features
+
+### 1. Fine-tune ResNet18 & Cache Features
 
 Open and run all cells in:
 
 ```
-notebooks/01_data_prep_and_resnet_finetune.ipynb
+jupyter notebook notebooks/01_data_prep_and_resnet_finetune.ipynb
 ```
-
-This parses the xBD dataset, fine-tunes ResNet18, and caches multimodal fused features to `data/interim/cached_features/`.
+This will:
+- Parse the xBD dataset
+- Fine-tune ResNet18 on damage classes
+- Cache multimodal (image+text) features to `data/interim/cached_features/`
 
 ### 2. Train PPO Agent
 
 Open and run all cells in:
 
 ```
-notebooks/02_train_ppo_agent.ipynb
+jupyter notebook notebooks/02_train_ppo_agent.ipynb
 ```
-
-This trains the PPO agent on the cached features and saves the policy to `checkpoints/ppo_agent`.
+This will:
+- Train the PPO agent on cached features
+- Save the RL policy to `checkpoints/ppo_agent/`
 
 ### 3. Run the Streamlit App
 
@@ -116,13 +149,44 @@ This trains the PPO agent on the cached features and saves the policy to `checkp
 conda activate disaster-rl
 streamlit run app/app.py
 ```
+Tabs:
+- **Single Prediction**: Upload one image + report, get priority, confidence, and LLM rationale
+- **Batch Ranking**: Upload a folder of images per scene (see below), get one result per scene (majority priority, average confidence)
+- **Human Corrections**: Review and correct agent predictions
+- **Live Retrain**: Retrain PPO agent with new feedback
+- **Accuracy**: View confusion matrix and metrics
 
-The app provides tabs for:
-- **Upload & Predict** — run end-to-end inference on a new image
-- **HITL Review** — review agent decisions and provide corrections
-- **Retrain** — trigger PPO retraining from HITL feedback
-- **Metrics** — view training history and confusion matrices
-- **Settings** — configure model paths and thresholds
+---
+
+## Demo Images & Batch Ranking
+
+To test batch ranking and scene aggregation:
+
+1. Organize demo images as:
+    - `data/DEMO_IMAGES/hurricane/scene1/`
+    - `data/DEMO_IMAGES/hurricane/scene2/`
+    - ...
+    - Each `sceneX/` contains 5+ images and a `report.txt` (auto-generated or custom)
+2. In the app, use the **Batch Ranking** tab and select the parent folder (e.g., `data/DEMO_IMAGES/hurricane/`).
+3. The app will aggregate predictions per scene (majority priority, average confidence).
+
+---
+
+## LLM Explanations
+
+- The app uses Ollama LLM (default: `qwen2.5:7b`, fallback: `llama3.2:latest`) for generating concise, bullet-point rationales for each decision.
+- Ollama must be running locally for explanations to work. If not, the app will still predict priorities/confidences, but no rationale will be shown.
+
+---
+
+## Troubleshooting & Tips
+
+- If you see import errors in the app, ensure you launched Streamlit from the project root and that `sys.path` is set up (see `app/app.py`).
+- If LLM explanations fail, check that Ollama is running and the model is pulled.
+- For best results, use the provided demo image structure for batch ranking.
+- All model/data paths are set in `finetune/settings.py`.
+
+---
 
 ---
 

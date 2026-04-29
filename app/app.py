@@ -1,9 +1,14 @@
+import sys
+from pathlib import Path
+
+# Ensure project root is on the path so 'llm', 'rl', 'finetune' are importable
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
 import streamlit as st
 import numpy as np
 import pandas as pd
 import plotly.graph_objects as go
 import plotly.express as px
-from pathlib import Path
 from PIL import Image
 import time
 
@@ -95,9 +100,11 @@ def _tab_single_prediction():
             if result.get("explanation"):
                 exp = result["explanation"]
                 st.subheader("AI Rationale")
-                st.write(exp.get("rationale", ""))
+                rationale = exp.get("rationale", "")
+                if rationale:
+                    st.info(rationale)
                 if exp.get("key_factors"):
-                    st.write("**Key Factors:**", ", ".join(exp["key_factors"]))
+                    st.write("**Key Factors:**", " · ".join(exp["key_factors"]))
                 if exp.get("recommended_actions"):
                     st.write("**Recommended Actions:**")
                     for act in exp["recommended_actions"]:
@@ -126,26 +133,50 @@ def _tab_batch_ranking():
         with st.expander(f"Scene {i+1}", expanded=(i < 3)):
             c1, c2 = st.columns(2)
             with c1:
-                img_file = st.file_uploader(f"Image {i+1}", type=["png", "jpg", "jpeg"], key=f"img_{i}")
+                img_files = st.file_uploader(f"Images for Scene {i+1}", type=["png", "jpg", "jpeg"], key=f"img_{i}", accept_multiple_files=True)
             with c2:
                 text = st.text_area(f"Report {i+1}", key=f"txt_{i}", height=100)
-            if img_file and text.strip():
-                scenes.append({"id": f"Scene {i+1}", "image": Image.open(img_file), "text": text})
+            # If multiple images are uploaded, create a scene for each image with the same report
+            if img_files and text.strip():
+                for idx, img_file in enumerate(img_files):
+                    scenes.append({"id": f"Scene {i+1}-{idx+1}", "image": Image.open(img_file), "text": text})
 
     if st.button("Rank All Scenes", type="primary") and scenes:
-        with st.spinner(f"Analyzing {len(scenes)} scenes..."):
+        with st.spinner(f"Analyzing {len(scenes)} images..."):
             pipeline = load_pipeline()
             results = pipeline.predict_batch(scenes)
 
-        st.subheader("Priority Rankings")
+        # Group results by logical scene (Scene 1, Scene 2, ...)
+        import collections
+        grouped = collections.defaultdict(list)
+        for r in results:
+            # Scene id is like 'Scene 1-2', so split on '-' and take the first part
+            scene_base = r["id"].split("-")[0]
+            grouped[scene_base].append(r)
+
+        # Aggregate: majority priority, average confidence
+        def majority(lst):
+            return max(set(lst), key=lst.count)
+
         rows = []
-        for rank, r in enumerate(results, 1):
+        agg_results = []
+        for idx, (scene, items) in enumerate(grouped.items(), 1):
+            priorities = [x["priority"] for x in items]
+            confidences = [float(x["confidence"]) for x in items]
+            maj_priority = majority(priorities)
+            avg_conf = sum(confidences) / len(confidences)
             rows.append({
-                "Rank": rank,
-                "Scene": r["id"],
-                "Priority": r["priority"].replace("_", " "),
-                "Confidence": f"{r['confidence']:.1%}",
+                "Rank": idx,
+                "Scene": scene,
+                "Priority": maj_priority.replace("_", " "),
+                "Confidence": f"{avg_conf:.1%}",
             })
+            agg_results.append({
+                "id": scene,
+                "priority": maj_priority,
+                "confidence": avg_conf,
+            })
+
         df = pd.DataFrame(rows)
         st.dataframe(df, use_container_width=True)
 
@@ -153,16 +184,22 @@ def _tab_batch_ranking():
         colors = {"high": "#d32f2f", "medium": "#f57c00", "low": "#388e3c", "request_more_info": "#1565c0"}
 
         fig = go.Figure()
-        for r in results:
+        for r in agg_results:
+            conf = float(r["confidence"])
             fig.add_bar(
                 x=[r["id"]],
-                y=[1],
+                y=[conf],
                 name=r["priority"],
                 marker_color=colors.get(r["priority"], "#888"),
-                text=[r["priority"].replace("_", " ").upper()],
+                text=[f"{r['priority'].replace('_', ' ').upper()}\n{conf*100:.1f}%"],
                 textposition="inside",
             )
-        fig.update_layout(title="Scene Priority Overview", showlegend=False, barmode="stack")
+        fig.update_layout(
+            title="Scene Priority Overview",
+            showlegend=False,
+            barmode="stack",
+            yaxis=dict(title="Confidence", range=[0, 1], tickformat=".0%")
+        )
         st.plotly_chart(fig, use_container_width=True)
 
 

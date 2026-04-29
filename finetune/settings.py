@@ -64,8 +64,8 @@ XBD_DAMAGE_TO_PRIORITY = {
 }
 
 # LLM
-OLLAMA_MODEL = "qwen2.5:7b"
-OLLAMA_FALLBACK_MODEL = "llama3.1:8b"
+OLLAMA_MODEL = "llama3.2:latest"
+OLLAMA_FALLBACK_MODEL = "llama3:latest"
 OLLAMA_BASE_URL = "http://localhost:11434"
 
 SEED = 42
