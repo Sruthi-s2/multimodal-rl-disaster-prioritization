@@ -22,6 +22,7 @@ ENV/
 
 # ── Data (never push raw/processed data or archives) ─────────────────────────
 data/
+datasets.txt
 *.tar
 *.tgz
 *.tar.gz
