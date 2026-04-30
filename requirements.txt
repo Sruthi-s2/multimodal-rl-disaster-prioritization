@@ -1,13 +1,26 @@
+# Python version: 3.10.x (tested on 3.10.20)
+# Install: pip install -r requirements.txt
+# Environment: conda activate disaster-rl
+
+# Core ML / RL
 torch>=2.1.0
 torchvision>=0.16.0
-sentence-transformers>=2.7.0
-stable-baselines3>=2.2.0
-gymnasium>=0.29.0
-streamlit>=1.32.0
-Pillow>=10.0.0
-numpy>=1.26.0
-pandas>=2.1.0
-plotly>=5.18.0
-scikit-learn>=1.4.0
-tqdm>=4.66.0
-requests>=2.31.0
+stable-baselines3>=2.8.0
+gymnasium>=1.2.3
+
+# Encoders
+sentence-transformers>=5.4.1
+
+# Data / utilities
+numpy>=2.2.6
+pandas>=2.3.3
+Pillow>=12.2.0
+scikit-learn>=1.7.2
+tqdm>=4.67.3
+
+# App / visualisation
+streamlit>=1.57.0
+plotly>=6.7.0
+
+# LLM integration (Ollama called via HTTP)
+requests>=2.33.1

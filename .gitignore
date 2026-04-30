@@ -40,8 +40,12 @@ artifacts/
 # ── VS Code ───────────────────────────────────────────────────────────────────
 .vscode/
 
-# ── Project documents ─────────────────────────────────────────────────────────
+# ── Project documents & presentation materials (not for public repo) ─────────
 *.pdf
+*.pptx
+*.tex
+zmaterial/
+make_pptx.py
 
 # ── Misc ──────────────────────────────────────────────────────────────────────
 *.log
