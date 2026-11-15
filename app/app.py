@@ -64,7 +64,7 @@ def main():
         _tab_live_retrain()
 
     with tab_metrics:
-        _tab_accuracy_metrics()
+        diagnostic_table()
 
 
 def _tab_single_prediction():
@@ -296,6 +296,71 @@ def _tab_accuracy_metrics():
     st.dataframe(df.rename(columns={"round": "Round", "accuracy": "Accuracy", "samples": "Total Samples"}),
                  use_container_width=True)
 
+
+# --- Diagnostic Table for Model vs Report Priority ---
+def diagnostic_table():
+    from pathlib import Path
+    import streamlit as st
+    from llm.pipeline import InferencePipeline
+
+    labels_csv = Path('data/final/labels.csv')
+    if not labels_csv.exists():
+        st.warning("Labels CSV not found. Please check the path: data/final/labels.csv")
+        return
+
+    df = pd.read_csv(labels_csv)
+    st.subheader('Diagnostic Table: Model vs Report Priority')
+    st.markdown("Use this table to compare the report field against the actual current model prediction and the image encoder's damage guess.")
+
+    max_rows = st.number_input('Number of rows to evaluate', min_value=1, max_value=50, value=10)
+    if st.button('Run Diagnostic', type='primary'):
+        pipeline = load_pipeline()
+        results = []
+        for row in df.head(int(max_rows)).itertuples(index=False):
+            image_path = (labels_csv.parent / Path(row.image_file)).resolve()
+            if not image_path.exists():
+                results.append({
+                    'image_file': row.image_file,
+                    'report_priority': row.priority,
+                    'damage_level': row.damage_level,
+                    'model_priority': 'missing image',
+                    'confidence': None,
+                    'image_damage_guess': None,
+                    'feature_norm': None,
+                })
+                continue
+
+            image = Image.open(image_path).convert('RGB')
+            try:
+                prediction = pipeline.predict(image, row.text)
+                img_feat = pipeline._encode_image(image)
+                feature_norm = float(img_feat.norm().item())
+                image_damage_guess = prediction.get('explanation', {}).get('damage_level')
+                results.append({
+                    'image_file': row.image_file,
+                    'report_priority': row.priority,
+                    'damage_level': row.damage_level,
+                    'model_priority': prediction['priority'],
+                    'confidence': f"{prediction['confidence']:.1%}",
+                    'image_damage_guess': image_damage_guess or pipeline._image_damage_guess(img_feat),
+                    'feature_norm': f"{feature_norm:.2f}",
+                })
+            except Exception as e:
+                results.append({
+                    'image_file': row.image_file,
+                    'report_priority': row.priority,
+                    'damage_level': row.damage_level,
+                    'model_priority': 'error',
+                    'confidence': None,
+                    'image_damage_guess': None,
+                    'feature_norm': None,
+                })
+
+        result_df = pd.DataFrame(results)
+        result_df['mismatch'] = result_df['report_priority'] != result_df['model_priority']
+        st.dataframe(result_df, use_container_width=True)
+        mismatch_count = int(result_df['mismatch'].sum())
+        st.write(f"**Mismatches found:** {mismatch_count} / {len(result_df)}")
 
 if __name__ == "__main__":
     main()

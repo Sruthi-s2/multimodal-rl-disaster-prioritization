@@ -39,7 +39,8 @@ class InferencePipeline:
 
         self.fusion = MultimodalFusion()
         if fusion_weights.exists():
-            self.fusion.load_state_dict(torch.load(fusion_weights, weights_only=True, map_location="cpu"))
+            self.fusion.load_state_dict(torch.load(fusion_weights, weights_only=True, map_location=self.device))
+        self.fusion.to(self.device)
         self.fusion.eval()
 
         self.agent = load_model(agent_ckpt)
@@ -48,7 +49,7 @@ class InferencePipeline:
 
     def predict(self, image: Image.Image, text: str) -> dict:
         img_feat = self._encode_image(image)
-        txt_feat = self.text_encoder.encode(text).unsqueeze(0)
+        txt_feat = self.text_encoder.encode(text).unsqueeze(0).to(self.device)
 
         with torch.no_grad():
             fused = self.fusion(img_feat, txt_feat).squeeze(0).cpu().numpy()
@@ -83,7 +84,7 @@ class InferencePipeline:
 
     def get_fused_state(self, image: Image.Image, text: str) -> np.ndarray:
         img_feat = self._encode_image(image)
-        txt_feat = self.text_encoder.encode(text).unsqueeze(0)
+        txt_feat = self.text_encoder.encode(text).unsqueeze(0).to(self.device)
         with torch.no_grad():
             fused = self.fusion(img_feat, txt_feat).squeeze(0).cpu().numpy()
         return fused.astype(np.float32)
@@ -91,7 +92,7 @@ class InferencePipeline:
     def _encode_image(self, image: Image.Image) -> torch.Tensor:
         tensor = self._tfm(image.convert("RGB")).unsqueeze(0).to(self.device)
         with torch.no_grad():
-            feat = self.image_encoder.features(tensor).cpu()
+            feat = self.image_encoder.features(tensor)
         return feat
 
     def _estimate_confidence(self, state: np.ndarray) -> float:
